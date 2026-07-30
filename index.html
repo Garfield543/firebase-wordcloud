@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>課堂即時互動文字雲 | Real-time Word Cloud</title>
+  
+  <!-- Google Fonts: Outfit & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- FontAwesome Icons for modern UI look -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- Main Stylesheet -->
+  <link rel="stylesheet" href="style.css">
+  
+  <!-- WordCloud2.js Library -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/wordcloud2.js/1.2.2/wordcloud2.min.js" integrity="sha512-l9VmqMcacabBMMk9spWlF2Uf1vV3a9p9vJj961VFl52V6S1Q7XzO5Jd1Vpy8z+w7N0uRrc3bK2Dxyb8WqO4/Yw==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+</head>
+<body>
+  <!-- Decorative background blobs -->
+  <div class="bg-glow blob-1"></div>
+  <div class="bg-glow blob-2"></div>
+  
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="header-content">
+        <h1 id="app-title"><i class="fa-solid fa-cloud-word"></i> 課堂即時互動文字雲</h1>
+        <p id="app-subtitle">請在下方輸入您想分享的單字，文字雲將會即時動態呈現！</p>
+      </div>
+      <div class="connection-status" id="connection-status-indicator">
+        <span class="status-dot pulsing"></span>
+        <span class="status-text">已連線至 Firebase Database</span>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="app-main">
+      <!-- Left Panel: Form & Stats -->
+      <section class="side-panel">
+        <!-- Input Form -->
+        <div class="glass-card form-card">
+          <h2><i class="fa-solid fa-paper-plane text-glow-blue"></i> 送出你的單字</h2>
+          <form id="word-submit-form" onsubmit="return false;">
+            <div class="input-group">
+              <input type="text" id="word-input" placeholder="例如: Creative, 科技, AI..." maxlength="20" required autocomplete="off">
+              <label for="word-input">單字 (限 20 字)</label>
+            </div>
+            <button type="submit" id="submit-btn" class="btn-primary">
+              <span>送出單字</span> <i class="fa-solid fa-arrow-right"></i>
+            </button>
+          </form>
+          <div id="form-feedback-message" class="feedback-msg"></div>
+        </div>
+
+        <!-- Real-time Stats -->
+        <div class="glass-card stats-card">
+          <h2><i class="fa-solid fa-chart-simple text-glow-purple"></i> 即時數據統計</h2>
+          <div class="stats-grid">
+            <div class="stat-item" id="stat-total-words-box">
+              <span class="stat-value" id="stat-total-count">0</span>
+              <span class="stat-label">總提交次數</span>
+            </div>
+            <div class="stat-item" id="stat-unique-words-box">
+              <span class="stat-value" id="stat-unique-count">0</span>
+              <span class="stat-label">不重複單字</span>
+            </div>
+          </div>
+          
+          <div class="hot-words-section">
+            <h3><i class="fa-solid fa-fire text-glow-orange"></i> 熱門單字排行</h3>
+            <ul class="hot-words-list" id="hot-words-ranking-list">
+              <li class="empty-list-placeholder">尚無數據</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Teacher / Admin Panel -->
+        <div class="glass-card admin-card">
+          <div class="admin-header" id="admin-panel-toggle">
+            <h3><i class="fa-solid fa-user-gear"></i> 管理員控制台 (教師專用)</h3>
+            <i class="fa-solid fa-chevron-down toggle-icon" id="admin-chevron"></i>
+          </div>
+          <div class="admin-content collapsed" id="admin-panel-content">
+            <p class="admin-hint">清除資料庫以供新班級/新課堂重新開始使用。</p>
+            <div class="admin-input-group">
+              <input type="password" id="admin-passcode" placeholder="輸入管理密碼 (預設: teacher123)">
+            </div>
+            <button id="clear-db-btn" class="btn-danger">
+              <i class="fa-solid fa-trash-can"></i> <span>清除所有文字資料</span>
+            </button>
+            <div id="admin-feedback-message" class="feedback-msg"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Panel: Word Cloud Canvas Viewport -->
+      <section class="wordcloud-panel">
+        <div class="glass-card wordcloud-card">
+          <div class="wordcloud-header">
+            <h2><i class="fa-solid fa-wind text-glow-cyan"></i> 即時文字雲畫布</h2>
+            <button id="refresh-cloud-btn" class="btn-secondary" title="手動刷新文字雲">
+              <i class="fa-solid fa-arrows-rotate"></i> <span>刷新畫布</span>
+            </button>
+          </div>
+          
+          <div class="canvas-wrapper">
+            <!-- Loading Indicator -->
+            <div class="loading-overlay" id="canvas-loading-overlay">
+              <div class="spinner"></div>
+              <p>正在載入 Firestore 數據...</p>
+            </div>
+            
+            <!-- Empty state when no words exist -->
+            <div class="empty-overlay hidden" id="canvas-empty-overlay">
+              <i class="fa-solid fa-wand-magic-sparkles empty-icon"></i>
+              <p class="empty-title">等待第一個單字！</p>
+              <p class="empty-desc">請在左側輸入並送出第一個單字，文字雲就會立刻浮現！</p>
+            </div>
+
+            <!-- Canvas Element -->
+            <canvas id="word-cloud-canvas"></canvas>
+          </div>
+          
+          <div class="wordcloud-footer">
+            <span class="tip-badge">提示</span>
+            <p>文字字體大小與其在班級中被輸入的頻率成正比。點擊右上角「刷新畫布」可重新隨機排版。</p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Main JavaScript App module -->
+  <script type="module" src="app.js"></script>
+</body>
+</html>
